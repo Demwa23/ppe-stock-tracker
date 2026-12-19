@@ -4,7 +4,7 @@ A web app for tracking personal protective equipment (PPE) on a farm: what is in
 
 > This is a cleaned-up demo of a system I built for a flower export farm in Kenya. All data here is sample data.
 
-![Screenshot of the dashboard](docs/dashboard.png)
+![Screenshot of the dashboard](dashboard.png)
 
 ## The problem
 
@@ -49,20 +49,20 @@ Google Apps Script (V8) · Google Sheets · HTML · CSS · JavaScript
 ## Project structure
 
 ```
-src/
-├── Code.gs           Web app entry point, setup() and shared helpers
-├── Auth.gs           Password hashing, login, sessions and roles
-├── Inventory.gs      Stock calculation, validation and transactions
-├── Index.html        Page layout
-├── Stylesheet.html   Styles
-├── ClientJs.html     Browser-side logic
-└── appsscript.json   Project settings
+Code.gs           Web app entry point, setup() and shared helpers
+Auth.gs           Password hashing, login, sessions and roles
+Inventory.gs      Stock calculation, validation and transactions
+Index.html        Page layout
+Stylesheet.html   Styles
+ClientJs.html     Browser-side logic
+appsscript.json   Project settings
+dashboard.png     Screenshot
 ```
 
 ## Run it yourself
 
 1. Create a new Google Sheet, then open **Extensions → Apps Script**.
-2. Create the files in `src/` with the same names and paste in their contents. In the editor, turn on **Project Settings → Show "appsscript.json"** to edit that file.
+2. Create the `.gs` and `.html` files from this repo with the same names and paste in their contents. In the editor, turn on **Project Settings → Show "appsscript.json"** to edit that file.
 3. Select the `setup` function and click **Run**. Approve the permissions. This creates the sheets, sample items, demo users and sample movements.
 4. Click **Deploy → New deployment → Web app**, then open the web app link.
 5. Sign in with a demo login:
