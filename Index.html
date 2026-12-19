@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= include('Stylesheet'); ?>
+</head>
+<body>
+
+  <!-- Login -->
+  <main id="loginView" class="login">
+    <form id="loginForm" class="panel login-box">
+      <h1>PPE Stock Tracker</h1>
+      <p class="muted">Sign in to manage protective equipment stock.</p>
+      <label>Username <input id="username" autocomplete="username" required></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">Sign in</button>
+      <p id="loginMsg" class="msg" role="alert"></p>
+      <p class="muted small">Demo logins: admin / demo-admin · store / demo-store</p>
+    </form>
+  </main>
+
+  <!-- App -->
+  <div id="appView" hidden>
+    <header class="top">
+      <strong>PPE Stock Tracker</strong>
+      <span id="who" class="muted"></span>
+      <button id="logoutBtn" class="ghost">Log out</button>
+    </header>
+
+    <main class="wrap">
+      <section class="tiles" id="tiles"></section>
+
+      <section class="layout">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Stock by condition</h2>
+            <div class="tools">
+              <input id="search" type="search" placeholder="Search items">
+              <button id="exportBtn" class="ghost">Download CSV</button>
+            </div>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Item</th><th>Size</th><th class="num">New</th><th class="num">Good</th><th class="num">Worn</th><th class="num">Damaged</th><th class="num">Issued out</th><th class="num">Reorder at</th></tr></thead>
+              <tbody id="stockBody"></tbody>
+            </table>
+          </div>
+          <p class="muted small">Rows marked <span class="pill low">Low</span> have fewer usable (new + good) items than the reorder level.</p>
+        </div>
+
+        <form id="txForm" class="panel">
+          <h2>Record a movement</h2>
+          <label>Type
+            <select id="txType">
+              <option value="ISSUE">Issue to staff</option>
+              <option value="RETURN">Return from staff</option>
+              <option value="RECEIVE">Receive from supplier</option>
+              <option value="WRITE_OFF">Write off (admin only)</option>
+            </select>
+          </label>
+          <label>Item <select id="txItem" required></select></label>
+          <label id="tagWrap" hidden>Tag number <input id="txTag" placeholder="e.g. SS-004"></label>
+          <label id="qtyWrap">Quantity <input id="txQty" type="number" min="1" value="1"></label>
+          <label id="condWrap">Condition <select id="txCond"></select></label>
+          <label id="toWrap">Issued to / returned by <input id="txTo" placeholder="Name or team"></label>
+          <label>Notes <input id="txNotes" maxlength="300"></label>
+          <button class="primary" type="submit">Save</button>
+          <p id="txMsg" class="msg" role="status"></p>
+        </form>
+      </section>
+
+      <section class="layout">
+        <div class="panel">
+          <h2>Tagged items</h2>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Tag</th><th>Item</th><th>Status</th><th>Condition</th><th>Holder</th><th>Since</th></tr></thead>
+              <tbody id="tagBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Recent movements</h2>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>When</th><th>Type</th><th>Item</th><th class="num">Qty</th><th>Condition</th><th>By</th></tr></thead>
+              <tbody id="recentBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <?!= include('ClientJs'); ?>
+</body>
+</html>

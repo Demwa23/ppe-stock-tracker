@@ -1,0 +1,167 @@
+<script>
+  const state = { token: null, data: null };
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /** Calls a server function and unwraps its JSON envelope. */
+  function call(fn, ...args) {
+    return new Promise((resolve, reject) => {
+      google.script.run
+        .withSuccessHandler(raw => {
+          const res = JSON.parse(raw);
+          res.ok ? resolve(res.data) : reject(new Error(res.error));
+        })
+        .withFailureHandler(reject)[fn](...args);
+    });
+  }
+
+  function saveToken(t) { try { t ? sessionStorage.setItem('ppeToken', t) : sessionStorage.removeItem('ppeToken'); } catch (e) {} }
+  function loadToken() { try { return sessionStorage.getItem('ppeToken'); } catch (e) { return null; } }
+
+  function show(loggedIn) {
+    $('loginView').hidden = loggedIn;
+    $('appView').hidden = !loggedIn;
+  }
+
+  function setMsg(el, text, ok) {
+    el.textContent = text;
+    el.className = 'msg ' + (ok ? 'ok' : 'err');
+  }
+
+  /* ---------- Login / logout ---------- */
+
+  $('loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.submitter; btn.disabled = true;
+    setMsg($('loginMsg'), '', true);
+    try {
+      const res = await call('login', $('username').value, $('password').value);
+      state.token = res.token; saveToken(res.token);
+      $('password').value = '';
+      await refresh();
+      show(true);
+    } catch (err) {
+      setMsg($('loginMsg'), err.message, false);
+    } finally { btn.disabled = false; }
+  });
+
+  $('logoutBtn').addEventListener('click', async () => {
+    try { await call('logout', state.token); } catch (e) {}
+    state.token = null; saveToken(null); show(false);
+  });
+
+  /* ---------- Dashboard ---------- */
+
+  async function refresh() {
+    try {
+      state.data = await call('getDashboard', state.token);
+      render();
+    } catch (err) {
+      state.token = null; saveToken(null); show(false);
+      setMsg($('loginMsg'), err.message, false);
+      throw err;
+    }
+  }
+
+  function render() {
+    const d = state.data;
+    $('who').textContent = d.user.username + ' · ' + d.user.role;
+
+    const sum = k => d.items.reduce((s, i) => s + i[k], 0);
+    const tiles = [
+      [sum('New') + sum('Good'), 'usable items in store'],
+      [sum('issued'), 'items issued to staff'],
+      [sum('Worn') + sum('Damaged'), 'worn or damaged in store'],
+      [d.items.filter(i => i.low).length, 'items below reorder level']
+    ];
+    $('tiles').innerHTML = tiles.map(([n, l]) => `<div class="tile"><b>${esc(n)}</b><span>${esc(l)}</span></div>`).join('');
+
+    renderStock();
+
+    const nameOf = id => (d.items.find(i => i.id === id) || {}).name || id;
+    $('tagBody').innerHTML = d.tags.length ? d.tags.map(t => `<tr>
+      <td>${esc(t.tag)}</td><td>${esc(nameOf(t.itemId))}</td>
+      <td><span class="pill ${esc(t.status.replace(/\s/g, ''))}">${esc(t.status)}</span></td>
+      <td>${esc(t.condition)}</td><td>${esc(t.holder)}</td><td>${esc(t.since)}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="muted">No tagged items yet.</td></tr>';
+
+    const label = { ISSUE: 'Issued', RETURN: 'Returned', RECEIVE: 'Received', WRITE_OFF: 'Written off' };
+    $('recentBody').innerHTML = d.recent.map(t => `<tr>
+      <td>${esc(t.time.slice(0, 16))}</td>
+      <td><span class="pill ${esc(t.type)}">${esc(label[t.type])}</span></td>
+      <td>${esc(nameOf(t.itemId))}${t.tag ? ' · ' + esc(t.tag) : ''}</td>
+      <td class="num">${esc(t.qty)}</td><td>${esc(t.condition)}</td><td>${esc(t.user)}</td></tr>`).join('');
+
+    const current = $('txItem').value;
+    $('txItem').innerHTML = d.items.map(i =>
+      `<option value="${esc(i.id)}">${esc(i.name)} (${esc(i.size)})${i.tagged ? ' · tagged' : ''}</option>`).join('');
+    if (current) $('txItem').value = current;
+    $('txCond').innerHTML = d.conditions.map(c => `<option>${esc(c)}</option>`).join('');
+    updateForm();
+  }
+
+  function renderStock() {
+    const q = $('search').value.trim().toLowerCase();
+    const rows = state.data.items.filter(i => !q || (i.name + ' ' + i.category + ' ' + i.id).toLowerCase().includes(q));
+    $('stockBody').innerHTML = rows.map(i => `<tr class="${i.low ? 'low' : ''}">
+      <td>${esc(i.name)} ${i.low ? '<span class="pill low">Low</span>' : ''}<div class="muted small">${esc(i.id)} · ${esc(i.category)}</div></td>
+      <td>${esc(i.size)}</td>
+      <td class="num">${i.New}</td><td class="num">${i.Good}</td><td class="num">${i.Worn}</td><td class="num">${i.Damaged}</td>
+      <td class="num">${i.issued}</td><td class="num">${i.reorder}</td></tr>`).join('')
+      || '<tr><td colspan="8" class="muted">No items match your search.</td></tr>';
+  }
+
+  $('search').addEventListener('input', renderStock);
+
+  /* ---------- Transaction form ---------- */
+
+  function updateForm() {
+    const type = $('txType').value;
+    const item = state.data.items.find(i => i.id === $('txItem').value) || {};
+    $('tagWrap').hidden = !item.tagged;
+    $('qtyWrap').hidden = !!item.tagged;
+    // Tagged items keep their recorded condition except when returned or first received
+    $('condWrap').hidden = item.tagged && (type === 'ISSUE' || type === 'WRITE_OFF');
+    $('toWrap').hidden = !(type === 'ISSUE' || type === 'RETURN');
+  }
+  $('txType').addEventListener('change', updateForm);
+  $('txItem').addEventListener('change', updateForm);
+
+  $('txForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.submitter; btn.disabled = true;
+    const payload = {
+      type: $('txType').value, itemId: $('txItem').value,
+      qty: $('txQty').value, condition: $('txCond').value,
+      tagNo: $('txTag').value, issuedTo: $('txTo').value, notes: $('txNotes').value
+    };
+    try {
+      const res = await call('recordTransaction', state.token, payload);
+      setMsg($('txMsg'), 'Saved as ' + res.txId + '.', true);
+      $('txTag').value = ''; $('txQty').value = 1; $('txNotes').value = '';
+      await refresh();
+    } catch (err) {
+      setMsg($('txMsg'), err.message, false);
+    } finally { btn.disabled = false; }
+  });
+
+  $('exportBtn').addEventListener('click', async () => {
+    try {
+      const csv = await call('exportStockCsv', state.token);
+      const a = document.createElement('a');
+      a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+      a.download = 'ppe-stock.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch (err) { alert(err.message); }
+  });
+
+  /* ---------- Start ---------- */
+
+  (async () => {
+    const t = loadToken();
+    if (!t) return show(false);
+    state.token = t;
+    try { await refresh(); show(true); } catch (e) { show(false); }
+  })();
+</script>
